@@ -18,12 +18,22 @@ class YamlTest(unittest.TestCase):
 
     def test_round_trip(self) -> None:
         """YAML читается обратно в те же данные."""
-        source = "#( 0o1 #( 0o2 #( ) ) 0o3 )"
-        self.assertEqual(yaml.safe_load(text_of(source)), [1, [2, []], 3])
+        source = "[ a => 0o1, list => #( 0o2 #( ) [ ] ), d => [ e => 0o3 ] ]"
+        self.assertEqual(
+            yaml.safe_load(text_of(source)),
+            {"a": 1, "list": [2, [], {}], "d": {"e": 3}},
+        )
 
     def test_layout(self) -> None:
-        """Список - строки с дефисом, вложенный список - со сдвигом."""
-        self.assertEqual(text_of("#( 0o1 #( 0o2 ) )"), "- 1\n- - 2\n")
+        """Ключи в порядке записи, вложенный словарь с отступом."""
+        self.assertEqual(text_of("[ z => 0o1, a => [ b => 0o2 ] ]"),
+                         "z: 1\na:\n  b: 2\n")
+
+    def test_special_keys_quoted(self) -> None:
+        """Ключи вроде on, yes, null берутся в кавычки и остаются строками."""
+        source = "[ on => 0o1, yes => 0o2, null => 0o3 ]"
+        result = yaml.safe_load(text_of(source))
+        self.assertEqual(list(result), ["on", "yes", "null"])
 
     def test_documents(self) -> None:
         """Несколько значений - несколько документов; пусто - пустой файл."""

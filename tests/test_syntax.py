@@ -7,7 +7,7 @@ from src.syntax import parse
 
 
 class ValueTest(unittest.TestCase):
-    """Проверяет числа, массивы и комментарии."""
+    """Проверяет числа, массивы, словари и комментарии."""
 
     def test_octal_numbers(self) -> None:
         """Числа восьмеричные, буква o большая или маленькая."""
@@ -24,9 +24,23 @@ class ValueTest(unittest.TestCase):
         self.assertEqual(parse("#(0o1 #( 0o2 #() ) 0o3)"),
                          [[1, [2, []], 3]])
 
-    def test_deep_nesting(self) -> None:
-        """Массив в массиве на любую глубину."""
-        self.assertEqual(parse("#( #( #( #( 0o7 ) ) ) )"), [[[[[7]]]]])
+    def test_dicts(self) -> None:
+        """Словари: пустые, с запятой в конце, многострочные."""
+        self.assertEqual(parse("[ ]"), [{}])
+        self.assertEqual(parse("[ a => 0o1, b_c => 0o2, ]"),
+                         [{"a": 1, "b_c": 2}])
+        text = "[\n    host => 0o1,\n    _port => 0o2\n]"
+        self.assertEqual(parse(text), [{"host": 1, "_port": 2}])
+
+    def test_nesting(self) -> None:
+        """Массив в словаре в массиве и наоборот."""
+        text = "#( [ list => #( [ deep => #( 0o7 ) ] ) ] )"
+        self.assertEqual(parse(text), [[{"list": [{"deep": [7]}]}]])
+
+    def test_keys_keep_order(self) -> None:
+        """Ключи словаря идут в порядке записи."""
+        keys = list(parse("[ z => 0o1, a => 0o2, m => 0o3 ]")[0])
+        self.assertEqual(keys, ["z", "a", "m"])
 
 
 class SyntaxErrorTest(unittest.TestCase):
@@ -44,13 +58,20 @@ class SyntaxErrorTest(unittest.TestCase):
         self.assert_error("#( 0o78 )", "invalid octal number '0o78'")
         self.assert_error("0o", "invalid octal number '0o'")
 
+    def test_names(self) -> None:
+        """Имя только из букв и _."""
+        self.assert_error("[ a1 => 0o1 ]", "invalid name 'a1'")
+
     def test_structure(self) -> None:
-        """Скобки и недопустимые знаки."""
+        """Скобки, запятые, стрелки, знаки."""
         self.assert_error("#( 0o1", "line 1, column 7: unexpected end")
-        self.assert_error("#( 0o1 ) )", "unexpected ')'")
-        self.assert_error("[ ]", "unexpected character '['")
+        self.assert_error("[ a => 0o1 b => 0o2 ]",
+                          "unexpected 'b', expected ',', ']'")
+        self.assert_error("[ a 0o1 ]", "expected '=>'")
+        self.assert_error("[ => 0o1 ]", "expected ']', name")
         self.assert_error("0o1\n$", "line 2, column 1: unexpected char")
         self.assert_error("#( 0o1 / 0o2 )", "unexpected character '/'")
+        self.assert_error("[ a => 0o1,, ]", "unexpected ','")
 
     def test_context(self) -> None:
         """Сообщение показывает строку и стрелку под местом ошибки."""
@@ -59,3 +80,8 @@ class SyntaxErrorTest(unittest.TestCase):
         message = str(caught.exception)
         self.assertIn("line 2, column 4", message)
         self.assertIn("#( x )\n   ^", message)
+
+    def test_repeated_key(self) -> None:
+        """Повторный ключ в словаре."""
+        self.assert_error("[ a => 0o1, a => 0o2 ]",
+                          "line 1, column 13: key 'a' is repeated")

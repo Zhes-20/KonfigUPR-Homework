@@ -2,14 +2,14 @@
 
 Грамматика лежит в файле config.lark. Lark строит дерево разбора,
 класс ToSyntax превращает его в объекты Python: число - int,
-массив - list.
+массив - list, словарь - dict.
 """
 
 import os
 import re
-from typing import List
+from typing import Dict, List, Tuple
 
-from lark import Lark, Transformer
+from lark import Lark, Token, Transformer
 from lark.exceptions import (
     UnexpectedCharacters,
     UnexpectedEOF,
@@ -26,11 +26,18 @@ OCTAL = 8
 WORD = re.compile(r"[0-9A-Za-z_]+")
 BAD_OCTAL = re.compile(r"0[oO][0-9A-Za-z_]*")
 GOOD_OCTAL = re.compile(r"0[oO][0-7]+")
+BAD_NAME = re.compile(r"[_a-zA-Z]+[0-9][0-9A-Za-z_]*")
 DECIMAL = re.compile(r"[0-9]+")
 READABLE = {
     "NUMBER": "number",
+    "NAME": "name",
     "$END": "end of input",
 }
+
+
+def where(token: Token) -> str:
+    """Место в тексте: строка и столбец."""
+    return f"line {token.line}, column {token.column}"
 
 
 class ToSyntax(Transformer):
@@ -47,6 +54,21 @@ class ToSyntax(Transformer):
     def array(self, children: list) -> list:
         """Массив #( ... )."""
         return list(children)
+
+    def pair(self, children: list) -> Tuple[Token, object]:
+        """Пара имя => значение."""
+        return children[0], children[1]
+
+    def dict(self, children: list) -> Dict[str, object]:
+        """Словарь [ имя => значение, ... ]; имена не повторяются."""
+        result: Dict[str, object] = {}
+        for name, value in (child for child in children if child):
+            if str(name) in result:
+                raise TranslationError(
+                    f"{where(name)}: key '{name}' is repeated in dictionary"
+                )
+            result[str(name)] = value
+        return result
 
 
 def make_parser() -> Lark:
@@ -91,13 +113,15 @@ def word_at(text: str, position: int) -> str:
 
 
 def bad_word(error: UnexpectedInput, text: str) -> str:
-    """Сообщение о неверном числе в месте ошибки."""
+    """Сообщение о неверном числе или имени в месте ошибки."""
     position = getattr(error, "pos_in_stream", None)
     if at_end(error) or position is None or position >= len(text):
         return ""
     word = word_at(text, position)
     if BAD_OCTAL.fullmatch(word) and not GOOD_OCTAL.fullmatch(word):
         return f"invalid octal number '{word}', digits must be 0-7"
+    if BAD_NAME.fullmatch(word):
+        return f"invalid name '{word}', names contain only letters and _"
     if DECIMAL.fullmatch(word):
         return (f"decimal number '{word}' is not allowed, "
                 "numbers are octal like 0o17")

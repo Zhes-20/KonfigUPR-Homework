@@ -41,11 +41,11 @@ class MainTest(unittest.TestCase):
     def test_writes_file(self) -> None:
         """YAML записывается в файл, папки создаются."""
         target = os.path.join(self.folder(), "out", "result.yaml")
-        code, out, _ = self.launch(self.write("#( 0o12 )"), target)
+        code, out, _ = self.launch(self.write("[ a => 0o12 ]"), target)
         self.assertEqual(code, 0)
         self.assertIn("saved:", out)
         with open(target, encoding="utf-8") as source:
-            self.assertEqual(source.read(), "- 10\n")
+            self.assertEqual(source.read(), "a: 10\n")
 
     def test_errors(self) -> None:
         """Ошибка: код 1, сообщение, файла нет; нет входного файла."""
@@ -67,7 +67,7 @@ class MainTest(unittest.TestCase):
             code, _, err = self.launch(os.path.join(EXAMPLES, name), target)
             self.assertEqual(code, 0, err)
             with open(target, encoding="utf-8") as source:
-                self.assertIsInstance(yaml.safe_load(source), list)
+                self.assertIsInstance(yaml.safe_load(source), dict)
 
     def test_error_examples(self) -> None:
         """Каждый пример из examples/errors даёт ошибку."""

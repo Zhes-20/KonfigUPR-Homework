@@ -4,10 +4,16 @@ start: value*
 
 ?value: NUMBER      -> number
       | array
+      | dict
 
 array: "#(" value* ")"
 
+dict: "[" [pair ("," pair)* ","?] "]"
+
+pair: NAME "=>" value
+
 NUMBER: /0[oO][0-7]+/
+NAME: /[_a-zA-Z]+/
 COMMENT: /;[^\n]*/
 
 %import common.WS
