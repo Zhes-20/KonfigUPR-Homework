@@ -4,7 +4,8 @@
 языке из файла (ключ `-i`), проверяет синтаксис, вычисляет константы
 и записывает результат в формате YAML в файл (ключ `-o`).
 
-Текущее состояние: **этап 4** — функция `len()` в константных выражениях.
+Текущее состояние: **этап 5** — примеры конфигураций из трёх предметных
+областей.
 
 ## 1. Общее описание
 
@@ -148,47 +149,99 @@ server:
 
 Тесты (`tests/`) покрывают каждую конструкцию языка и их вложенность,
 приоритет операций, `len()`, все сообщения об ошибках, формат YAML
-(результат читается обратно PyYAML) и пример.
+(результат читается обратно PyYAML) и все примеры.
 
 ## 4. Примеры использования
 
-`examples/basics.conf` — все конструкции языка в одном файле:
+`examples/basics.conf` — все конструкции языка в одном файле.
+
+### Веб-сервис (`examples/web_service.conf`)
 
 ```text
-global base = 0o10
-global list = #( 0o1 0o2 #( 0o3 ) )
-global settings = [ debug => 0o0, level => $base - 0o2$, ]
+global cores = 0o10
+global base_port = 0o17500
+global workers = $cores * 2$
+global routes = #(
+    [ path_id => 0o1, methods => #( 0o1 0o2 ) ]
+    [ path_id => 0o2, methods => #( 0o1 ) ]
+)
 
 [
-    first => $base + 1$,
-    counts => #( $len(list)$ $len(settings) * base$ [ ] #( ) ),
-    nested => [ inner => $settings$, items => $list$ ],
-    product => $(base + 0o2) * 3 - len(#( 0o1 0o2 0o3 ))$,
+    server => [
+        port => $base_port$,
+        admin_port => $base_port + 80$,
+        workers => $workers$,
+        max_connections => $workers * 1024$,
+    ],
+    timeouts => [ read => 0o36, write => 0o74, idle => 0o1130 ],
+    routes => $routes$,
+    route_count => $len(routes)$,
 ]
 ```
 
 ```text
-> run.bat -i examples\basics.conf -o output\basics.yaml
-saved: output\basics.yaml
+> run.bat -i examples\web_service.conf -o output\web_service.yaml
+saved: output\web_service.yaml
 ```
 
 ```yaml
-first: 9
-counts:
-- 3
-- 16
-- {}
-- []
-nested:
-  inner:
-    debug: 0
-    level: 6
-  items:
+server:
+  port: 8000
+  admin_port: 8080
+  workers: 16
+  max_connections: 16384
+timeouts:
+  read: 30
+  write: 60
+  idle: 600
+routes:
+- path_id: 1
+  methods:
   - 1
   - 2
-  - - 3
-product: 27
+- path_id: 2
+  methods:
+  - 1
+route_count: 2
 ```
+
+### Умный дом (`examples/smart_home.conf`)
+
+Температура днём и ночью, комнаты с датчиками (массив словарей
+с массивами), число комнат через `len()`:
+
+```text
+global comfort = 0o26
+global night_drop = 0o4
+global rooms = #(
+    [ floor => 0o1, sensors => #( 0o1 0o2 0o3 ) ]
+    [ floor => 0o1, sensors => #( 0o4 ) ]
+    [ floor => 0o2, sensors => #( 0o5 0o6 ) ]
+)
+[
+    heating => [ day => $comfort$, night => $comfort - night_drop$, ... ],
+    room_count => $len(rooms)$,
+    sensor_slots => $len(rooms) * 4$,
+]
+```
+
+Результат: `night: 18`, `room_count: 3`, `sensor_slots: 12`.
+
+### Сборка в CI (`examples/ci_pipeline.conf`)
+
+Тайм-ауты этапов в секундах и общий лимит с учётом повторов:
+
+```text
+global minute = 0o74
+global retries = 0o3
+global build = $minute * 0o12$
+global tests = $minute * 0o36$
+global deploy = $minute * 0o5$
+...
+total_limit => $(build + tests + deploy) * (retries + 1)$,
+```
+
+Результат: `total_limit: 10800` = (600 + 1800 + 300) × 4.
 
 ### Ошибка
 

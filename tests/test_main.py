@@ -61,13 +61,32 @@ class MainTest(unittest.TestCase):
         """Все примеры переводятся в правильный YAML."""
         names = [name for name in os.listdir(EXAMPLES)
                  if name.endswith(".conf")]
-        self.assertTrue(names)
+        self.assertGreaterEqual(len(names), 3)
         for name in names:
             target = os.path.join(self.folder(), name + ".yaml")
             code, _, err = self.launch(os.path.join(EXAMPLES, name), target)
             self.assertEqual(code, 0, err)
             with open(target, encoding="utf-8") as source:
                 self.assertIsInstance(yaml.safe_load(source), dict)
+
+    def translated(self, name: str) -> dict:
+        """Результат трансляции примера из examples."""
+        target = os.path.join(self.folder(), name + ".yaml")
+        self.launch(os.path.join(EXAMPLES, name + ".conf"), target)
+        with open(target, encoding="utf-8") as source:
+            return yaml.safe_load(source)
+
+    def test_domain_values(self) -> None:
+        """Три примера из разных областей дают ожидаемые числа."""
+        server = self.translated("web_service")["server"]
+        self.assertEqual((server["port"], server["admin_port"]), (8000, 8080))
+        self.assertEqual(server["max_connections"], 16384)
+        home = self.translated("smart_home")
+        self.assertEqual(home["heating"]["night"], 18)
+        self.assertEqual((home["room_count"], home["sensor_slots"]), (3, 12))
+        pipeline = self.translated("ci_pipeline")["pipeline"]
+        self.assertEqual(pipeline["total_limit"], 10800)
+        self.assertEqual(pipeline["stage_count"], 3)
 
     def test_error_examples(self) -> None:
         """Каждый пример из examples/errors даёт ошибку."""
