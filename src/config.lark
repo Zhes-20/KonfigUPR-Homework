@@ -1,0 +1,15 @@
+// Грамматика учебного конфигурационного языка (вариант 8) для Lark.
+
+start: value*
+
+?value: NUMBER      -> number
+      | array
+
+array: "#(" value* ")"
+
+NUMBER: /0[oO][0-7]+/
+COMMENT: /;[^\n]*/
+
+%import common.WS
+%ignore WS
+%ignore COMMENT
