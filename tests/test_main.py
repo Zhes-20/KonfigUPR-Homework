@@ -50,9 +50,9 @@ class MainTest(unittest.TestCase):
     def test_errors(self) -> None:
         """Ошибка: код 1, сообщение, файла нет; нет входного файла."""
         target = os.path.join(self.folder(), "result.yaml")
-        code, _, err = self.launch(self.write("#( 0o9 )"), target)
+        code, _, err = self.launch(self.write("$b$"), target)
         self.assertEqual(code, 1)
-        self.assertIn("error: syntax error at line 1", err)
+        self.assertIn("error: line 1", err)
         self.assertFalse(os.path.exists(target))
         missing = os.path.join(self.folder(), "missing.conf")
         self.assertIn("cannot read", self.launch(missing, target)[2])

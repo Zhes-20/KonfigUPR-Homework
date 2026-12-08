@@ -3,7 +3,7 @@
 import unittest
 
 from src.errors import TranslationError
-from src.syntax import parse
+from src.syntax import Declaration, Expression, parse
 
 
 class ValueTest(unittest.TestCase):
@@ -43,6 +43,38 @@ class ValueTest(unittest.TestCase):
         self.assertEqual(keys, ["z", "a", "m"])
 
 
+class StatementTest(unittest.TestCase):
+    """Проверяет объявления и выражения."""
+
+    def test_declaration(self) -> None:
+        """Объявление константы."""
+        statement = parse("global Max_size = #( 0o1 )")[0]
+        self.assertIsInstance(statement, Declaration)
+        self.assertEqual(str(statement.name), "Max_size")
+        self.assertEqual(statement.value, [1])
+
+    def test_expression(self) -> None:
+        """Выражение хранит дерево и место в тексте."""
+        expression = parse("\n  $a + 1$")[0]
+        self.assertIsInstance(expression, Expression)
+        self.assertEqual(expression.tree.data, "add")
+        self.assertEqual((expression.line, expression.column), (2, 4))
+
+    def test_precedence_tree(self) -> None:
+        """Умножение связывается сильнее сложения, скобки - сильнее всего."""
+        self.assertEqual(parse("$a + b * c$")[0].tree.data, "add")
+        self.assertEqual(parse("$(a + b) * c$")[0].tree.data, "mul")
+        self.assertEqual(parse("$a - b - c$")[0].tree.children[0].data,
+                         "sub")
+
+    def test_names_like_keywords(self) -> None:
+        """Слово global внутри имени - обычное имя."""
+        names = [str(item.name) for item in parse(
+            "global lenght = 0o1 global globals = 0o2"
+        )]
+        self.assertEqual(names, ["lenght", "globals"])
+
+
 class SyntaxErrorTest(unittest.TestCase):
     """Проверяет сообщения о синтаксических ошибках."""
 
@@ -54,12 +86,13 @@ class SyntaxErrorTest(unittest.TestCase):
 
     def test_numbers(self) -> None:
         """Десятичные и неверные восьмеричные числа."""
-        self.assert_error("#( 17 )", "decimal number '17' is not")
+        self.assert_error("global x = 17", "decimal number '17' is not")
         self.assert_error("#( 0o78 )", "invalid octal number '0o78'")
         self.assert_error("0o", "invalid octal number '0o'")
 
     def test_names(self) -> None:
         """Имя только из букв и _."""
+        self.assert_error("global port2 = 0o1", "invalid name 'port2'")
         self.assert_error("[ a1 => 0o1 ]", "invalid name 'a1'")
 
     def test_structure(self) -> None:
@@ -68,9 +101,10 @@ class SyntaxErrorTest(unittest.TestCase):
         self.assert_error("[ a => 0o1 b => 0o2 ]",
                           "unexpected 'b', expected ',', ']'")
         self.assert_error("[ a 0o1 ]", "expected '=>'")
-        self.assert_error("[ => 0o1 ]", "expected ']', name")
-        self.assert_error("0o1\n$", "line 2, column 1: unexpected char")
-        self.assert_error("#( 0o1 / 0o2 )", "unexpected character '/'")
+        self.assert_error("global = 0o1", "expected name")
+        self.assert_error("1\n$", "decimal number '1'")
+        self.assert_error("$a / 0o2$", "unexpected character '/'")
+        self.assert_error("$ 0o1 + $", "unexpected '$'")
         self.assert_error("[ a => 0o1,, ]", "unexpected ','")
 
     def test_context(self) -> None:

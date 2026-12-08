@@ -4,13 +4,14 @@ import unittest
 
 import yaml
 
+from src.evaluator import evaluate
 from src.syntax import parse
 from src.yaml_writer import to_yaml
 
 
 def text_of(source: str) -> str:
     """Текст YAML для исходного текста."""
-    return to_yaml(parse(source))
+    return to_yaml(evaluate(parse(source)).values)
 
 
 class YamlTest(unittest.TestCase):
@@ -39,4 +40,4 @@ class YamlTest(unittest.TestCase):
         """Несколько значений - несколько документов; пусто - пустой файл."""
         documents = list(yaml.safe_load_all(text_of("0o1 #( 0o2 )")))
         self.assertEqual(documents, [1, [2]])
-        self.assertEqual(text_of("; only comment"), "")
+        self.assertEqual(text_of("global a = 0o1"), "")

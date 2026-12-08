@@ -11,6 +11,7 @@ import sys
 from typing import List
 
 from src.errors import TranslationError
+from src.evaluator import evaluate
 from src.syntax import parse
 from src.yaml_writer import to_yaml
 
@@ -46,7 +47,7 @@ def read_input(path: str) -> str:
 
 def translate(text: str) -> str:
     """Переводит текст конфигурации в YAML."""
-    return to_yaml(parse(text))
+    return to_yaml(evaluate(parse(text)).values)
 
 
 def write_output(path: str, document: str) -> None:

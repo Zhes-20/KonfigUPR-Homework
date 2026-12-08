@@ -1,10 +1,16 @@
 // Грамматика учебного конфигурационного языка (вариант 8) для Lark.
 
-start: value*
+start: statement*
+
+?statement: declaration
+          | value
+
+declaration: "global" NAME "=" value
 
 ?value: NUMBER      -> number
       | array
       | dict
+      | expression
 
 array: "#(" value* ")"
 
@@ -12,7 +18,24 @@ dict: "[" [pair ("," pair)* ","?] "]"
 
 pair: NAME "=>" value
 
-NUMBER: /0[oO][0-7]+/
+expression: "$" sum "$"
+
+?sum: product
+    | sum "+" product   -> add
+    | sum "-" product   -> sub
+
+?product: factor
+        | product "*" factor    -> mul
+
+?factor: NUMBER                 -> number
+       | DECIMAL                -> decimal
+       | NAME                   -> ref
+       | "(" sum ")"
+       | array
+       | dict
+
+NUMBER.2: /0[oO][0-7]+/
+DECIMAL: /\d+/
 NAME: /[_a-zA-Z]+/
 COMMENT: /;[^\n]*/
 

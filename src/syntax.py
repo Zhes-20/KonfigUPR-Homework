@@ -2,14 +2,16 @@
 
 Грамматика лежит в файле config.lark. Lark строит дерево разбора,
 класс ToSyntax превращает его в объекты Python: число - int,
-массив - list, словарь - dict.
+массив - list, словарь - dict, объявление - Declaration,
+выражение - Expression с деревом выражения внутри.
 """
 
 import os
 import re
+from dataclasses import dataclass
 from typing import Dict, List, Tuple
 
-from lark import Lark, Token, Transformer
+from lark import Lark, Token, Transformer, Tree
 from lark.exceptions import (
     UnexpectedCharacters,
     UnexpectedEOF,
@@ -27,12 +29,29 @@ WORD = re.compile(r"[0-9A-Za-z_]+")
 BAD_OCTAL = re.compile(r"0[oO][0-9A-Za-z_]*")
 GOOD_OCTAL = re.compile(r"0[oO][0-7]+")
 BAD_NAME = re.compile(r"[_a-zA-Z]+[0-9][0-9A-Za-z_]*")
-DECIMAL = re.compile(r"[0-9]+")
 READABLE = {
     "NUMBER": "number",
+    "DECIMAL": "decimal number",
     "NAME": "name",
     "$END": "end of input",
 }
+
+
+@dataclass
+class Expression:
+    """Константное выражение $...$; tree - дерево Lark."""
+
+    tree: object
+    line: int
+    column: int
+
+
+@dataclass
+class Declaration:
+    """Объявление константы: global имя = значение."""
+
+    name: Token
+    value: object
 
 
 def where(token: Token) -> str:
@@ -44,12 +63,16 @@ class ToSyntax(Transformer):
     """Превращает дерево Lark в объекты Python."""
 
     def start(self, children: list) -> List[object]:
-        """Весь текст: значения."""
+        """Весь текст: объявления и значения."""
         return list(children)
 
     def number(self, children: list) -> int:
         """Восьмеричное число 0o17."""
         return int(children[0][2:], OCTAL)
+
+    def decimal(self, children: list) -> int:
+        """Десятичное число внутри выражения."""
+        return int(children[0])
 
     def array(self, children: list) -> list:
         """Массив #( ... )."""
@@ -69,6 +92,25 @@ class ToSyntax(Transformer):
                 )
             result[str(name)] = value
         return result
+
+    def expression(self, children: list) -> Expression:
+        """Выражение между знаками $."""
+        tree = children[0]
+        line, column = position(tree)
+        return Expression(tree, line, column)
+
+    def declaration(self, children: list) -> Declaration:
+        """Объявление константы."""
+        return Declaration(children[0], children[1])
+
+
+def position(node: object) -> Tuple[int, int]:
+    """Строка и столбец узла выражения (0, 0, если неизвестны)."""
+    if isinstance(node, Token):
+        return node.line, node.column
+    if isinstance(node, Tree) and not node.meta.empty:
+        return node.meta.line, node.meta.column
+    return 0, 0
 
 
 def make_parser() -> Lark:
@@ -122,9 +164,6 @@ def bad_word(error: UnexpectedInput, text: str) -> str:
         return f"invalid octal number '{word}', digits must be 0-7"
     if BAD_NAME.fullmatch(word):
         return f"invalid name '{word}', names contain only letters and _"
-    if DECIMAL.fullmatch(word):
-        return (f"decimal number '{word}' is not allowed, "
-                "numbers are octal like 0o17")
     return ""
 
 
@@ -138,6 +177,9 @@ def describe(error: UnexpectedInput, text: str) -> str:
     if isinstance(error, UnexpectedEOF):
         return "unexpected end of input, expected " + readable(expected(error))
     token = error.token
+    if token.type == "DECIMAL":
+        return (f"decimal number '{token}' is not allowed here, "
+                "numbers are octal like 0o17")
     found = READABLE["$END"] if token.type == "$END" else f"'{token}'"
     return f"unexpected {found}, expected {readable(expected(error))}"
 
@@ -170,7 +212,7 @@ def syntax_error(error: UnexpectedInput, text: str) -> TranslationError:
 
 
 def parse(text: str) -> List[object]:
-    """Разбирает текст и возвращает список значений."""
+    """Разбирает текст и возвращает список объявлений и значений."""
     try:
         tree = PARSER.parse(text)
     except UnexpectedInput as error:
