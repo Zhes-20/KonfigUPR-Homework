@@ -68,7 +68,7 @@ class StatementTest(unittest.TestCase):
                          "sub")
 
     def test_names_like_keywords(self) -> None:
-        """Слово global внутри имени - обычное имя."""
+        """Слова len и global внутри имени - обычное имя."""
         names = [str(item.name) for item in parse(
             "global lenght = 0o1 global globals = 0o2"
         )]

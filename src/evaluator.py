@@ -1,6 +1,6 @@
 """Вычисления на этапе трансляции: константы и выражения $...$.
 
-Выражение записано в инфиксной форме: $port + 1$, $(a - b) * c$.
+Выражение записано в инфиксной форме: $port + 1$, $(a - b) * len(c)$.
 Lark уже учёл приоритет: умножение выполняется раньше сложения и
 вычитания, скобки меняют порядок. Здесь дерево выражения обходится
 рекурсивно: сначала вычисляются операнды, потом операция.
@@ -14,7 +14,7 @@ from lark import Token, Tree
 from src.errors import TranslationError
 from src.syntax import Declaration, Expression, position, where
 
-RESERVED = ("global",)
+RESERVED = ("global", "len")
 OPERATIONS: Dict[str, Callable[[int, int], int]] = {
     "add": lambda left, right: left + right,
     "sub": lambda left, right: left - right,
@@ -59,6 +59,8 @@ class Evaluator:
             return self.value(item)
         if item.data == "ref":
             return self.constant(item.children[0])
+        if item.data == "length":
+            return self.length(item)
         return self.operation(item)
 
     def constant(self, token: Token) -> object:
@@ -69,6 +71,16 @@ class Evaluator:
                 f"{where(token)}: constant '{name}' is not declared"
             )
         return self.constants[name]
+
+    def length(self, item: Tree) -> int:
+        """len(): число элементов массива или словаря."""
+        argument = self.node(item.children[1])
+        if not isinstance(argument, (list, dict)):
+            raise TranslationError(
+                f"{place(item)}: len() needs an array or a dictionary, "
+                "got a number"
+            )
+        return len(argument)
 
     def number(self, item: Tree, operand: object) -> int:
         """Проверяет, что операнд операции - число."""

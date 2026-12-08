@@ -30,10 +30,12 @@ expression: "$" sum "$"
 ?factor: NUMBER                 -> number
        | DECIMAL                -> decimal
        | NAME                   -> ref
+       | LEN "(" sum ")"        -> length
        | "(" sum ")"
        | array
        | dict
 
+LEN: "len"
 NUMBER.2: /0[oO][0-7]+/
 DECIMAL: /\d+/
 NAME: /[_a-zA-Z]+/
